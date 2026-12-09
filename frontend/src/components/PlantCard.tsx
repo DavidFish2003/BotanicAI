@@ -1,138 +1,103 @@
 import React, { useState } from 'react';
 import type { PlantCardData } from '../types';
-import { Leaf, FlaskConical, FileText, ChevronRight } from 'lucide-react';
-import { ConfidenceGauge } from './ConfidenceGauge';
+import { ExtractionMeter } from './ExtractionMeter';
+import { UNSPECIFIED_PART } from '../constants';
 
 interface PlantCardProps {
   card: PlantCardData;
   onSelect: (card: PlantCardData) => void;
+  /** The first sheet carries the guided-tour anchors (ids must be unique). */
+  isTourAnchor?: boolean;
 }
 
-export const PlantCard: React.FC<PlantCardProps> = ({ card, onSelect }) => {
+const COMPOUND_PREVIEW = 6;
+
+export const PlantCard: React.FC<PlantCardProps> = ({ card, onSelect, isTourAnchor = false }) => {
   const [showAllCompounds, setShowAllCompounds] = useState(false);
+  const unspecified = card.plant_part === UNSPECIFIED_PART;
 
-  const getTagClass = (bio: string) => {
-    const b = bio.toLowerCase();
-    if (b.includes('antioxidant')) return 'tag-antioxidant';
-    if (b.includes('anti-inflammatory') || b.includes('inflammation')) return 'tag-anti-inflammatory';
-    if (b.includes('antimicrobial') || b.includes('antibacterial') || b.includes('antifungal') || b.includes('antiviral')) return 'tag-antimicrobial';
-    if (b.includes('cytotoxic') || b.includes('anticancer') || b.includes('tumor')) return 'tag-cytotoxic';
-    if (b.includes('neuroprotective')) return 'tag-neuroprotective';
-    return '';
-  };
-
-  const visibleCompounds = showAllCompounds
+  const compounds = showAllCompounds
     ? card.bioactive_compounds
-    : card.bioactive_compounds.slice(0, 5);
-
-  const hasExtraCompounds = card.bioactive_compounds.length > 5;
+    : card.bioactive_compounds.slice(0, COMPOUND_PREVIEW);
+  const hiddenCompounds = card.bioactive_compounds.length - COMPOUND_PREVIEW;
+  const paperWord = card.paper_count === 1 ? 'paper' : 'papers';
 
   return (
-    <div className="plant-card">
-      <div>
-        {/* Top Header: Tissue Badge & Evidence Count */}
-        <div className="card-header">
-          <span className="card-tissue-badge">
-            <Leaf size={12} />
-            {card.plant_part}
-          </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Evidence</span>
-            <span className="paper-count-badge" style={{ color: '#6ee7b7', fontWeight: 700 }}>
-              <FileText size={13} />
-              {card.paper_count} {card.paper_count === 1 ? 'paper' : 'papers'}
-            </span>
-          </div>
-        </div>
-
-        {/* Botanical Species Name */}
-        <h3 className="card-species-name">{card.plant_name}</h3>
-
-        {/* Extract types if any */}
-        {card.extract_types && card.extract_types.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', margin: '0.4rem 0 0.85rem' }}>
-            {card.extract_types.map((ext) => (
-              <span
-                key={ext}
-                style={{
-                  fontSize: '0.73rem',
-                  color: '#94a3b8',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  padding: '0.15rem 0.5rem',
-                  borderRadius: '4px',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                }}
-              >
-                {ext}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Bioactivities */}
-        <div className="bioactivity-tags-container">
-          {card.bioactivities.map((bio) => (
-            <span key={bio} className={`bio-tag ${getTagClass(bio)}`}>
-              {bio}
-            </span>
-          ))}
-        </div>
-
-        {/* Active Phytochemicals Box */}
-        {card.bioactive_compounds.length > 0 && (
-          <div id="tour-results-phytochemistry" className="compounds-section">
-            <div className="compounds-title">
-              <FlaskConical size={12} style={{ color: '#34d399' }} />
-              Active Phytochemicals ({card.bioactive_compounds.length})
-            </div>
-            <div className="compound-pills-list">
-              {visibleCompounds.map((comp) => (
-                <span key={comp} className="compound-pill">
-                  {comp}
-                </span>
-              ))}
-              {hasExtraCompounds && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowAllCompounds(!showAllCompounds);
-                  }}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: '#34d399',
-                    fontSize: '0.73rem',
-                    cursor: 'pointer',
-                    textDecoration: 'underline',
-                    padding: '0.2rem 0.4rem',
-                  }}
-                >
-                  {showAllCompounds ? 'Show less' : `+${card.bioactive_compounds.length - 5} more`}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+    <article className={`sheet${unspecified ? ' is-unspecified' : ''}`} aria-label={`${card.plant_part} of ${card.plant_name}`}>
+      <div className="sheet-head">
+        <h3>{card.plant_part}</h3>
+        <span className="sheet-count">
+          {card.paper_count} {paperWord}
+        </span>
       </div>
+      <p className="sheet-species binomial">{card.plant_name}</p>
 
-      {/* Footer Area: Visual Confidence Gauge & Detail Button */}
-      <div className="card-footer" style={{ marginTop: '0.75rem' }}>
-        <div id="tour-confidence-gauge">
-          <ConfidenceGauge score={card.confidence_score} size={38} strokeWidth={3.5} showLabel={true} />
-        </div>
+      <dl className="label-fields">
+        <dt>Activities</dt>
+        <dd>
+          {card.bioactivities.length > 0 ? (
+            <ul className="tag-list">
+              {card.bioactivities.map((bio) => (
+                <li key={bio} className="tag">
+                  {bio}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span className="none">None reported</span>
+          )}
+        </dd>
 
+        <dt>Compounds</dt>
+        <dd id={isTourAnchor ? 'tour-results-phytochemistry' : undefined}>
+          {card.bioactive_compounds.length > 0 ? (
+            <span className="compound-list">
+              {compounds.join(', ')}
+              {hiddenCompounds > 0 && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    className="btn-link"
+                    aria-expanded={showAllCompounds}
+                    onClick={() => setShowAllCompounds((v) => !v)}
+                  >
+                    {showAllCompounds ? 'Show fewer' : `and ${hiddenCompounds} more`}
+                  </button>
+                </>
+              )}
+            </span>
+          ) : (
+            <span className="none">None named</span>
+          )}
+        </dd>
+
+        {card.extract_types.length > 0 && (
+          <>
+            <dt>Extracts</dt>
+            <dd>{card.extract_types.join(', ')}</dd>
+          </>
+        )}
+
+        {card.primary_mechanisms.length > 0 && (
+          <>
+            <dt>Mechanisms</dt>
+            <dd>{card.primary_mechanisms.join('; ')}</dd>
+          </>
+        )}
+      </dl>
+
+      <div className="sheet-foot">
+        <ExtractionMeter score={card.confidence_score} id={isTourAnchor ? 'tour-confidence-gauge' : undefined} />
         <button
-          id="tour-view-papers"
+          id={isTourAnchor ? 'tour-view-papers' : undefined}
           type="button"
-          className="view-evidence-btn"
+          className="btn btn-quiet"
           onClick={() => onSelect(card)}
         >
-          <span>View Papers</span>
-          <ChevronRight size={14} />
+          Read {card.paper_count} {paperWord}
         </button>
       </div>
-    </div>
+    </article>
   );
 };
-

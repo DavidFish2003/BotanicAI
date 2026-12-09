@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Loader2, Sparkles, X, Leaf } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Search, Loader2, X, Sprout } from 'lucide-react';
 
 interface SearchBarProps {
   value: string;
@@ -8,174 +8,102 @@ interface SearchBarProps {
   isLoading: boolean;
 }
 
-const BOTANICAL_EXAMPLES = [
-  'Withania somnifera',
-  'Curcuma longa',
-  'Ginkgo biloba',
-  'Rosmarinus officinalis',
-  'Panax ginseng',
-  'Cannabis sativa',
-  'Matricaria chamomilla',
-  'Salvia miltiorrhiza',
-  'Echinacea purpurea',
-  'Artemisia annua',
-  'Camellia sinensis',
-  'Zingiber officinale',
-  'Bacopa monnieri',
-  'Ocimum sanctum',
-  'Rhodiola rosea',
-  'Valeriana officinalis',
-  'Glycyrrhiza glabra',
-  'Hypericum perforatum',
-  'Astragalus membranaceus',
-  'Centella asiatica',
-  'Nigella sativa',
-  'Crocus sativus',
-  'Coptis chinensis',
-  'Silybum marianum',
-];
+const EXAMPLES = ['Curcuma longa', 'Rosmarinus officinalis', 'Ginkgo biloba', 'Withania somnifera'];
 
-// Exactly 3 botanical name examples
-const QUICK_SEARCH_EXAMPLES = [
-  { name: 'Rosmarinus officinalis', label: 'Rosemary' },
-  { name: 'Curcuma longa', label: 'Turmeric' },
-  { name: 'Ginkgo biloba', label: 'Ginkgo' },
-];
-
-export const SearchBar: React.FC<SearchBarProps> = ({
-  value,
-  onChange,
-  onSearch,
-  isLoading,
-}) => {
+export const SearchBar: React.FC<SearchBarProps> = ({ value, onChange, onSearch, isLoading }) => {
   const [inputVal, setInputVal] = useState(value);
-  const [placeholderExample, setPlaceholderExample] = useState(() => {
-    const idx1 = Math.floor(Math.random() * BOTANICAL_EXAMPLES.length);
-    let idx2 = (idx1 + 1) % BOTANICAL_EXAMPLES.length;
-    let idx3 = (idx1 + 2) % BOTANICAL_EXAMPLES.length;
-    return `${BOTANICAL_EXAMPLES[idx1]}, ${BOTANICAL_EXAMPLES[idx2]}, ${BOTANICAL_EXAMPLES[idx3]}`;
-  });
 
   useEffect(() => {
     setInputVal(value);
   }, [value]);
 
-  // Periodically cycle random botanical plant names for the placeholder without extra text
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const idx1 = Math.floor(Math.random() * BOTANICAL_EXAMPLES.length);
-      let idx2 = Math.floor(Math.random() * BOTANICAL_EXAMPLES.length);
-      while (idx2 === idx1) {
-        idx2 = Math.floor(Math.random() * BOTANICAL_EXAMPLES.length);
-      }
-      let idx3 = Math.floor(Math.random() * BOTANICAL_EXAMPLES.length);
-      while (idx3 === idx1 || idx3 === idx2) {
-        idx3 = Math.floor(Math.random() * BOTANICAL_EXAMPLES.length);
-      }
-      setPlaceholderExample(`${BOTANICAL_EXAMPLES[idx1]}, ${BOTANICAL_EXAMPLES[idx2]}, ${BOTANICAL_EXAMPLES[idx3]}`);
-    }, 4000);
-
-    return () => clearInterval(interval);
-  }, []);
+  const submit = (q: string) => {
+    const trimmed = q.trim();
+    if (!trimmed || isLoading) return;
+    onSearch(trimmed);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (inputVal.trim()) {
-      onSearch(inputVal.trim());
-    }
+    submit(inputVal);
   };
 
-  const handleChipClick = (query: string) => {
-    setInputVal(query);
-    onChange(query);
-    onSearch(query);
-  };
-
-  const handleClear = () => {
-    setInputVal('');
-    onChange('');
+  const handleExample = (q: string) => {
+    setInputVal(q);
+    onChange(q);
+    submit(q);
   };
 
   return (
-    <div className="search-container">
-      <form onSubmit={handleSubmit}>
-        <div id="tour-search-input" className="search-input-wrapper">
-          <div style={{ color: '#10b981', display: 'flex', alignItems: 'center', paddingLeft: '0.4rem' }}>
-            <Leaf size={22} />
-          </div>
-
-          <input
-            id="botanical-search-input"
-            type="text"
-            className="search-input"
-            placeholder={placeholderExample}
-            value={inputVal}
-            onChange={(e) => {
-              setInputVal(e.target.value);
-              onChange(e.target.value);
-            }}
-            disabled={isLoading}
-          />
-
-          {inputVal && !isLoading && (
-            <button
-              type="button"
-              onClick={handleClear}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#64748b',
-                cursor: 'pointer',
-                padding: '0.4rem',
-                display: 'flex',
-                alignItems: 'center',
-                marginRight: '0.5rem',
+    <div className="search">
+      <form onSubmit={handleSubmit} role="search">
+        <div id="tour-search-input" className="search-field">
+          <label>
+            <Sprout size={22} aria-hidden="true" />
+            <span className="visually-hidden">Plant name</span>
+            <input
+              id="botanical-search-input"
+              type="search"
+              className="search-input"
+              placeholder="Scientific name, e.g. Curcuma longa"
+              value={inputVal}
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={200}
+              onChange={(e) => {
+                setInputVal(e.target.value);
+                onChange(e.target.value);
               }}
-              title="Clear search"
-            >
-              <X size={18} />
-            </button>
-          )}
-
+            />
+            {inputVal && !isLoading && (
+              <button
+                type="button"
+                className="search-clear"
+                onClick={() => {
+                  setInputVal('');
+                  onChange('');
+                }}
+                aria-label="Clear search"
+              >
+                <X size={18} />
+              </button>
+            )}
+          </label>
           <button
             id="botanical-search-button"
             type="submit"
-            className="search-btn"
+            className="btn btn-primary"
             disabled={isLoading || !inputVal.trim()}
           >
             {isLoading ? (
               <>
-                <Loader2 size={18} className="animate-spin" style={{ animation: 'spin 1s linear infinite' }} />
-                <span>Getting Data...</span>
+                <Loader2 size={18} className="spin" aria-hidden="true" />
+                Mapping…
               </>
             ) : (
               <>
-                <Search size={18} />
-                <span>Get Data</span>
+                <Search size={18} aria-hidden="true" />
+                Map the literature
               </>
             )}
           </button>
         </div>
       </form>
 
-      {/* Suggested Quick Searches (3 examples) */}
-      <div className="quick-queries">
-        <span style={{ fontSize: '0.78rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-          <Sparkles size={13} style={{ color: '#f59e0b' }} /> Examples:
-        </span>
-        {QUICK_SEARCH_EXAMPLES.map((item) => (
+      <div className="search-examples">
+        <span>Try</span>
+        {EXAMPLES.map((name) => (
           <button
-            key={item.name}
+            key={name}
             type="button"
-            className="quick-chip"
-            onClick={() => handleChipClick(item.name)}
+            className="example-chip"
+            disabled={isLoading}
+            onClick={() => handleExample(name)}
           >
-            {item.name} <span style={{ opacity: 0.7, fontSize: '0.75rem', fontStyle: 'normal' }}>({item.label})</span>
+            {name}
           </button>
         ))}
       </div>
     </div>
   );
 };
-
-

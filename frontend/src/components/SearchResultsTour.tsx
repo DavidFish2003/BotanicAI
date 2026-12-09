@@ -1,106 +1,93 @@
 import React, { useEffect, useCallback } from 'react';
-import { driver, type Driver } from 'driver.js';
+import { driver, type DriveStep } from 'driver.js';
 import 'driver.js/dist/driver.css';
 
 const RESULTS_TOUR_KEY = 'botanicai_results_tour_completed';
+const ONBOARDING_KEY = 'botanicai_tour_completed';
 
 interface SearchResultsTourProps {
   hasResults: boolean;
 }
 
+const CANDIDATE_STEPS: DriveStep[] = [
+  {
+    element: '#tour-evidence-map',
+    popover: {
+      title: 'Evidence map',
+      description:
+        'Each dot counts the mapped papers reporting an activity for a plant part. Empty cells show where nothing was reported.',
+      side: 'top',
+      align: 'start',
+    },
+  },
+  {
+    element: '#tour-morphology-filter',
+    popover: {
+      title: 'Narrow the results',
+      description: 'Filter the plant parts below by part, by activity, or by how completely they were extracted.',
+      side: 'top',
+      align: 'start',
+    },
+  },
+  {
+    element: '#tour-results-phytochemistry',
+    popover: {
+      title: 'Compounds',
+      description: 'Compounds named in the abstracts for this part. The best-known ones are matched to PubChem.',
+      side: 'top',
+      align: 'start',
+    },
+  },
+  {
+    element: '#tour-confidence-gauge',
+    popover: {
+      title: 'Extraction confidence',
+      description:
+        'How completely part, compounds and activities could be extracted. It does not rate the strength of the evidence; the papers do.',
+      side: 'top',
+      align: 'start',
+    },
+  },
+  {
+    element: '#tour-view-papers',
+    popover: {
+      title: 'Read the papers',
+      description: 'Open the papers behind this part, read their abstracts, and download them as a PDF.',
+      side: 'top',
+      align: 'end',
+    },
+  },
+];
+
 export const SearchResultsTour: React.FC<SearchResultsTourProps> = ({ hasResults }) => {
   const startResultsTour = useCallback(() => {
-    const filterElement = document.querySelector('#tour-morphology-filter');
-    const compoundsElement = document.querySelector('#tour-results-phytochemistry');
-    const gaugeElement = document.querySelector('#tour-confidence-gauge');
-    const viewPapersElement = document.querySelector('#tour-view-papers');
+    const steps = CANDIDATE_STEPS.filter((s) => typeof s.element === 'string' && document.querySelector(s.element));
+    if (steps.length === 0) return;
 
-    if (!filterElement && !compoundsElement) return;
-
-    const steps = [];
-
-    if (filterElement) {
-      steps.push({
-        element: '#tour-morphology-filter',
-        popover: {
-          title: '🍃 Plant Tissue & Bioactivity Filters',
-          description:
-            'Filter mined research by specific plant anatomy (leaves, roots, bark, seeds, flowers) or target bioactivities.',
-          side: 'bottom' as const,
-          align: 'center' as const,
-        },
-      });
-    }
-
-    if (compoundsElement) {
-      steps.push({
-        element: '#tour-results-phytochemistry',
-        popover: {
-          title: '🧪 Active Phytochemicals',
-          description:
-            'Identifies isolated bioactive compounds (e.g., curcumin, quercetin) linked to observed pharmacological data.',
-          side: 'top' as const,
-          align: 'center' as const,
-        },
-      });
-    }
-
-    if (gaugeElement) {
-      steps.push({
-        element: '#tour-confidence-gauge',
-        popover: {
-          title: '🛡️ Extraction Confidence',
-          description:
-            'Shows how completely plant part, compounds and activities could be extracted from the abstracts. It does not rate the strength of the scientific evidence; read the papers for that.',
-          side: 'top' as const,
-          align: 'center' as const,
-        },
-      });
-    }
-
-    if (viewPapersElement) {
-      steps.push({
-        element: '#tour-view-papers',
-        popover: {
-          title: '📄 Scientific Papers & PDF Dossier',
-          description:
-            'Click View Papers to read full abstracts, sorted DOIs, and save downloadable PDF reports with BotanicAI watermarks.',
-          side: 'top' as const,
-          align: 'center' as const,
-        },
-      });
-    }
-
-    const driverObj: Driver = driver({
+    driver({
       showProgress: true,
       animate: true,
       smoothScroll: true,
       stagePadding: 8,
-      stageRadius: 12,
+      stageRadius: 4,
       popoverClass: 'botanicai-tour-popover',
-      nextBtnText: 'Next →',
-      prevBtnText: '← Back',
-      doneBtnText: 'Start Exploring! 🔬',
+      nextBtnText: 'Next',
+      prevBtnText: 'Back',
+      doneBtnText: 'Done',
       steps,
       onDestroyed: () => {
         localStorage.setItem(RESULTS_TOUR_KEY, 'true');
       },
-    });
-
-    driverObj.drive();
+    }).drive();
   }, []);
 
-  // Auto-trigger when search results are returned for the first time
+  // First results only, and never on top of the onboarding tour.
   useEffect(() => {
-    if (hasResults) {
-      const isCompleted = localStorage.getItem(RESULTS_TOUR_KEY);
-      if (!isCompleted) {
-        const timer = setTimeout(() => {
-          startResultsTour();
-        }, 600);
-        return () => clearTimeout(timer);
-      }
-    }
+    if (!hasResults) return;
+    if (localStorage.getItem(RESULTS_TOUR_KEY)) return;
+    if (!localStorage.getItem(ONBOARDING_KEY)) return;
+    const timer = setTimeout(startResultsTour, 600);
+    return () => clearTimeout(timer);
   }, [hasResults, startResultsTour]);
 
   return null;

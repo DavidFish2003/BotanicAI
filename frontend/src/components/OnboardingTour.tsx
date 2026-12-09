@@ -1,81 +1,72 @@
 import React, { useEffect, useCallback } from 'react';
-import { driver, type Driver } from 'driver.js';
+import { driver, type DriveStep } from 'driver.js';
 import 'driver.js/dist/driver.css';
-import { HelpCircle } from 'lucide-react';
 
 const LOCAL_STORAGE_KEY = 'botanicai_tour_completed';
 
-interface OnboardingTourProps {
-  hasSearchResults?: boolean;
-}
+const exists = (selector: string) => document.querySelector(selector) !== null;
 
-export const OnboardingTour: React.FC<OnboardingTourProps> = ({ hasSearchResults: _hasSearchResults = false }) => {
+export const OnboardingTour: React.FC = () => {
   const startTour = useCallback(() => {
-    // Dynamic element selection based on state (handle edge cases if search hasn't been run yet)
-    const morphologyTarget = document.querySelector('#tour-morphology-filter')
-      ? '#tour-morphology-filter'
-      : '#tour-morphology-filter-fallback';
+    const steps: DriveStep[] = [
+      {
+        element: '#tour-search-input',
+        popover: {
+          title: 'Search by scientific name',
+          description:
+            'Type a plant’s scientific name, such as Curcuma longa. A genus on its own also works, with broader results.',
+          side: 'bottom',
+          align: 'start',
+        },
+      },
+    ];
 
-    const phytochemistryTarget = document.querySelector('#tour-results-phytochemistry')
-      ? '#tour-results-phytochemistry'
-      : '#tour-phytochemistry-fallback';
+    if (exists('#tour-evidence-map')) {
+      steps.push({
+        element: '#tour-evidence-map',
+        popover: {
+          title: 'Read the evidence map',
+          description:
+            'Rows are plant parts, columns are activities. Bigger dots mean more papers; empty cells are gaps in the papers mapped.',
+          side: 'top',
+          align: 'start',
+        },
+      });
+    } else if (exists('#tour-how-it-works')) {
+      steps.push({
+        element: '#tour-how-it-works',
+        popover: {
+          title: 'Six databases, one map',
+          description:
+            'Each search queries PubMed, OpenAlex, Europe PMC, Semantic Scholar, Crossref and bioRxiv, then groups the findings by plant part.',
+          side: 'top',
+          align: 'start',
+        },
+      });
+    }
 
-    const dbSourcesTarget = document.querySelector('#tour-db-sources')
-      ? '#tour-db-sources'
-      : '#tour-db-sources-fallback';
+    steps.push({
+      element: '#tour-method',
+      popover: {
+        title: 'Know the limits',
+        description:
+          'Results come from automated reading of abstracts. Check the method notes, and read the linked papers before relying on a finding.',
+        side: 'top',
+        align: 'start',
+      },
+    });
 
-    const driverObj: Driver = driver({
+    const driverObj = driver({
       showProgress: true,
       animate: true,
       smoothScroll: true,
       stagePadding: 8,
-      stageRadius: 12,
+      stageRadius: 4,
       popoverClass: 'botanicai-tour-popover',
-      nextBtnText: 'Next →',
-      prevBtnText: '← Back',
-      doneBtnText: 'Got It! 🌿',
-      steps: [
-        {
-          element: '#tour-search-input',
-          popover: {
-            title: '🌱 Botanical Search Engine',
-            description:
-              'Enter any plant scientific name or genus (e.g., Curcuma longa, Ginkgo biloba) to search pharmacological literature across 200M+ research papers.',
-            side: 'bottom',
-            align: 'start',
-          },
-        },
-        {
-          element: dbSourcesTarget,
-          popover: {
-            title: '📚 6-Database Literature Mining',
-            description:
-              'BotanicAI simultaneously searches PubMed, OpenAlex, Europe PMC, Semantic Scholar, Crossref, and bioRxiv to extract published evidence in seconds, with preprints clearly labelled.',
-            side: 'top',
-            align: 'center',
-          },
-        },
-        {
-          element: morphologyTarget,
-          popover: {
-            title: '🍃 Plant Morphology Filtering',
-            description:
-              'Categorize research by plant anatomy—leaves, roots, bark, seeds, or flowers—to isolate organ-specific biochemical data.',
-            side: 'top',
-            align: 'center',
-          },
-        },
-        {
-          element: phytochemistryTarget,
-          popover: {
-            title: '🧪 Active Phytochemistry',
-            description:
-              'Isolate specific active compounds (curcumin, quercetin, etc.) paired with the pharmacological activities and mechanisms reported in the source papers.',
-            side: 'top',
-            align: 'center',
-          },
-        },
-      ],
+      nextBtnText: 'Next',
+      prevBtnText: 'Back',
+      doneBtnText: 'Done',
+      steps,
       onDestroyed: () => {
         localStorage.setItem(LOCAL_STORAGE_KEY, 'true');
       },
@@ -84,27 +75,16 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ hasSearchResults
     driverObj.drive();
   }, []);
 
-  // Auto-trigger tour for first-time visitors
+  // Show once to first-time visitors
   useEffect(() => {
-    const isCompleted = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (!isCompleted) {
-      const timer = setTimeout(() => {
-        startTour();
-      }, 700);
-      return () => clearTimeout(timer);
-    }
+    if (localStorage.getItem(LOCAL_STORAGE_KEY)) return;
+    const timer = setTimeout(startTour, 700);
+    return () => clearTimeout(timer);
   }, [startTour]);
 
   return (
-    <button
-      id="tour-trigger-btn"
-      type="button"
-      onClick={startTour}
-      className="tour-retrigger-btn"
-      title="Take Guided Onboarding Tour"
-    >
-      <HelpCircle size={14} style={{ color: '#10b981' }} />
-      <span>Guided Tour</span>
+    <button id="tour-trigger-btn" type="button" onClick={startTour} className="btn btn-quiet">
+      Guided tour
     </button>
   );
 };
