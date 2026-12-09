@@ -34,7 +34,6 @@ export const generatePlantReportPDF = async (card: PlantCardData): Promise<void>
   const contentWidth = pageWidth - margin * 2; // 182mm
 
   let y = margin;
-  let currentPage = 1;
 
   // Helper to draw faint background watermark and page decorations into the BACKGROUND layer
   const drawBackgroundWatermark = () => {
@@ -110,7 +109,6 @@ export const generatePlantReportPDF = async (card: PlantCardData): Promise<void>
 
   const addNewPage = () => {
     doc.addPage();
-    currentPage++;
     y = margin;
     drawBackgroundWatermark();
   };
@@ -145,7 +143,7 @@ export const generatePlantReportPDF = async (card: PlantCardData): Promise<void>
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(148, 163, 184);
-  doc.text('Comprehensive Pharmacological Dossier & Peer-Reviewed Literature Synthesis', margin + 6, y + 18);
+  doc.text('Pharmacological Dossier & Literature Synthesis (automated text mining)', margin + 6, y + 18);
 
   y += 32;
 
@@ -177,7 +175,7 @@ export const generatePlantReportPDF = async (card: PlantCardData): Promise<void>
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
   doc.setTextColor(5, 150, 105);
-  doc.text(`Evidence Confidence: ${confidencePercent}%`, margin + 49, y + 17.5);
+  doc.text(`Extraction Confidence: ${confidencePercent}%`, margin + 49, y + 17.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(71, 85, 105);

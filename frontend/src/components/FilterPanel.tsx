@@ -98,7 +98,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
           <Activity size={14} /> Bioactivity Class
         </div>
         <div className="filter-chips-grid">
-          {availableBioactivities.slice(0, 10).map((bio) => {
+          {availableBioactivities.map((bio) => {
             const isActive = selectedBioactivities.includes(bio);
             return (
               <button
@@ -120,7 +120,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
       <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '260px' }}>
           <span style={{ fontSize: '0.82rem', color: '#94a3b8', fontWeight: 600 }}>
-            Min Confidence Score:
+            Min Extraction Confidence:
           </span>
           <input
             type="range"

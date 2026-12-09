@@ -20,10 +20,22 @@ from services.biorxiv import search_biorxiv
 from services.pubchem import fetch_compound_detail
 from services.llm_extractor import extract_phyto_data
 from services.cache import search_cache
-from api.filters import STANDARD_PLANT_PARTS, STANDARD_BIOACTIVITIES
+from api.filters import STANDARD_PLANT_PARTS, STANDARD_BIOACTIVITIES, UNSPECIFIED_PART
 
 logger = logging.getLogger("botanic_ai.search")
 router = APIRouter(prefix="/api", tags=["Search"])
+
+
+def format_plant_name(query: str) -> str:
+    """
+    Formats a query as a plant name following binomial convention:
+    "curcuma LONGA" -> "Curcuma longa" (genus capitalised, epithet lower case).
+    """
+    words = query.strip().split()
+    if not words:
+        return ""
+    first = words[0][:1].upper() + words[0][1:].lower()
+    return " ".join([first] + [w.lower() for w in words[1:]])
 
 
 def normalize_title(title: str) -> str:
@@ -82,11 +94,11 @@ def aggregate_into_cards(query: str, paper_extractions: List[PaperExtraction]) -
     grouped: Dict[str, List[PaperExtraction]] = defaultdict(list)
 
     for item in paper_extractions:
-        part = item.extraction.plant_part or "Whole Plant"
+        part = item.extraction.plant_part or UNSPECIFIED_PART
         grouped[part].append(item)
 
     cards: List[PlantCard] = []
-    clean_plant_name = query.strip().title()
+    clean_plant_name = format_plant_name(query)
 
     for part, items in grouped.items():
         bioactivities_set = set()
@@ -109,7 +121,7 @@ def aggregate_into_cards(query: str, paper_extractions: List[PaperExtraction]) -
                     mechanisms_set.add(m)
             total_conf += it.extraction.confidence_score
 
-        avg_confidence = round(total_conf / len(items), 2) if items else 0.8
+        avg_confidence = round(total_conf / len(items), 2) if items else 0.0
         card_id = f"{re.sub(r'[^a-zA-Z0-9]', '_', clean_plant_name.lower())}_{part.lower().replace(' ', '_')}"
 
         cards.append(
@@ -128,7 +140,11 @@ def aggregate_into_cards(query: str, paper_extractions: List[PaperExtraction]) -
             )
         )
 
-    cards.sort(key=lambda c: (c.paper_count, c.confidence_score), reverse=True)
+    # Cards with a known plant part come first; the "not specified" bucket goes last.
+    cards.sort(
+        key=lambda c: (c.plant_part != UNSPECIFIED_PART, c.paper_count, c.confidence_score),
+        reverse=True,
+    )
     return cards
 
 
@@ -152,7 +168,8 @@ async def search_botanical_pharmacology(req: SearchRequest):
     cached_data = search_cache.get(cache_key)
 
     if cached_data is not None:
-        cards: List[PlantCard] = cached_data.get("cards", [])
+        # The cache holds plain JSON-compatible dicts, so it works the same with Redis
+        cards: List[PlantCard] = [PlantCard.model_validate(c) for c in cached_data.get("cards", [])]
         total_papers = cached_data.get("total_papers", 0)
 
         filtered_cards = filter_cards(cards, req)
@@ -229,7 +246,7 @@ async def search_botanical_pharmacology(req: SearchRequest):
 
     # Cache full aggregated cards
     search_cache.set(cache_key, {
-        "cards": cards,
+        "cards": [c.model_dump(mode="json") for c in cards],
         "total_papers": len(unique_papers)
     })
 

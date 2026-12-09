@@ -50,7 +50,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ hasSearchResults
           popover: {
             title: '📚 6-Database Literature Mining',
             description:
-              'BotanicAI simultaneously searches PubMed, OpenAlex, Europe PMC, Semantic Scholar, Crossref, and bioRxiv to extract peer-reviewed evidence in seconds.',
+              'BotanicAI simultaneously searches PubMed, OpenAlex, Europe PMC, Semantic Scholar, Crossref, and bioRxiv to extract published evidence in seconds, with preprints clearly labelled.',
             side: 'top',
             align: 'center',
           },
@@ -70,7 +70,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ hasSearchResults
           popover: {
             title: '🧪 Active Phytochemistry',
             description:
-              'Isolate specific active compounds (curcumin, quercetin, etc.) paired directly with verified pharmacological mechanisms and PubMed citations.',
+              'Isolate specific active compounds (curcumin, quercetin, etc.) paired with the pharmacological activities and mechanisms reported in the source papers.',
             side: 'top',
             align: 'center',
           },

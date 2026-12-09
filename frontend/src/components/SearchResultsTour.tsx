@@ -49,9 +49,9 @@ export const SearchResultsTour: React.FC<SearchResultsTourProps> = ({ hasResults
       steps.push({
         element: '#tour-confidence-gauge',
         popover: {
-          title: '🛡️ Evidence Confidence Gauge',
+          title: '🛡️ Extraction Confidence',
           description:
-            'Calculates scientific evidence confidence scores and counts peer-reviewed paper support.',
+            'Shows how completely plant part, compounds and activities could be extracted from the abstracts. It does not rate the strength of the scientific evidence; read the papers for that.',
           side: 'top' as const,
           align: 'center' as const,
         },

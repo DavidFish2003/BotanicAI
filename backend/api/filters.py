@@ -3,6 +3,9 @@ from models import FilterOptions
 
 router = APIRouter(prefix="/api", tags=["Filters"])
 
+# Used when a paper's abstract does not say which plant part was studied.
+UNSPECIFIED_PART = "Part Not Specified"
+
 STANDARD_PLANT_PARTS = [
     "Leaf",
     "Root",
@@ -14,7 +17,9 @@ STANDARD_PLANT_PARTS = [
     "Rhizome",
     "Aerial Parts",
     "Bulb",
-    "Whole Plant"
+    "Resin",
+    "Whole Plant",
+    UNSPECIFIED_PART,
 ]
 
 STANDARD_BIOACTIVITIES = [
@@ -34,7 +39,9 @@ STANDARD_BIOACTIVITIES = [
     "Gastroprotective",
     "Anxiolytic / Sedative",
     "Wound Healing",
-    "Antiallergic"
+    "Antiallergic",
+    "Antihypertensive",
+    "Hypolipidemic",
 ]
 
 
