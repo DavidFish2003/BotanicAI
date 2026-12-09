@@ -21,7 +21,9 @@ export function useSearch() {
       'Rhizome',
       'Aerial Parts',
       'Bulb',
+      'Resin',
       'Whole Plant',
+      'Part Not Specified',
     ],
     bioactivities: [
       'Antioxidant',
@@ -29,12 +31,20 @@ export function useSearch() {
       'Antimicrobial',
       'Antibacterial',
       'Antifungal',
+      'Antiviral',
       'Neuroprotective',
       'Hepatoprotective',
       'Anticancer / Cytotoxic',
       'Analgesic',
       'Antidiabetic',
       'Cardioprotective',
+      'Immunomodulatory',
+      'Gastroprotective',
+      'Anxiolytic / Sedative',
+      'Wound Healing',
+      'Antiallergic',
+      'Antihypertensive',
+      'Hypolipidemic',
     ],
   });
 
@@ -115,7 +125,7 @@ export function useSearch() {
       // Bioactivity Filter
       if (selectedBioactivities.length > 0) {
         const matchesBio = selectedBioactivities.some((selBio) =>
-          card.bioactivities.some((cb) => cb.toLowerCase().includes(selBio.toLowerCase()))
+          card.bioactivities.some((cb) => cb.toLowerCase() === selBio.toLowerCase())
         );
         if (!matchesBio) return false;
       }

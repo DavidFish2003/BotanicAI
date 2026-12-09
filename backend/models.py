@@ -24,7 +24,7 @@ class PaperRecord(BaseModel):
 
 
 class PhytoExtraction(BaseModel):
-    plant_part: str = Field(default="Whole Plant", description="Identified plant tissue/part")
+    plant_part: str = Field(default="Part Not Specified", description="Identified plant tissue/part")
     bioactivity: List[str] = Field(default_factory=list, description="Pharmacological bioactivities")
     bioactive_compounds: List[str] = Field(default_factory=list, description="Extracted phytochemical compounds")
     confidence_score: float = Field(default=0.8, ge=0.0, le=1.0, description="Extraction confidence score")

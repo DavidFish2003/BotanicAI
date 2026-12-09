@@ -39,7 +39,7 @@ export const ConfidenceGauge: React.FC<ConfidenceGaugeProps> = ({
   return (
     <div
       className="confidence-gauge-wrapper"
-      title={`Evidence Confidence: ${percentage}% (${labelText})`}
+      title={`Extraction confidence: ${percentage}% (${labelText}). How completely BotanicAI could extract plant part, compounds and activities from the abstracts. This is not a measure of the strength of the scientific evidence.`}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -102,7 +102,7 @@ export const ConfidenceGauge: React.FC<ConfidenceGaugeProps> = ({
       {showLabel && (
         <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.1 }}>
           <span style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            Confidence
+            Extraction
           </span>
           <span style={{ fontSize: '0.76rem', color: color, fontWeight: 700 }}>
             {labelText}

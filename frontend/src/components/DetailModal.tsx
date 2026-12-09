@@ -63,6 +63,8 @@ export const DetailModal: React.FC<DetailModalProps> = ({ card, onClose }) => {
   };
 
   const hasCompoundDetails = card.compound_details && card.compound_details.length > 0;
+  const preprintCount = card.papers.filter((p) => !p.paper.is_peer_reviewed).length;
+  const peerReviewedCount = card.papers.length - preprintCount;
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -81,7 +83,10 @@ export const DetailModal: React.FC<DetailModalProps> = ({ card, onClose }) => {
               {card.plant_name}
             </h2>
             <p style={{ fontSize: 'clamp(0.78rem, 2vw, 0.85rem)', color: '#94a3b8', marginTop: '0.2rem' }}>
-              Pharmacological profile supported by {card.paper_count} peer-reviewed scientific {card.paper_count === 1 ? 'publication' : 'publications'}
+              Mined from {card.paper_count} {card.paper_count === 1 ? 'publication' : 'publications'}
+              {preprintCount > 0
+                ? ` (${peerReviewedCount} peer-reviewed, ${preprintCount} ${preprintCount === 1 ? 'preprint' : 'preprints'})`
+                : ''}
             </p>
           </div>
 
@@ -314,7 +319,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({ card, onClose }) => {
                       </span>
                     )}
                     <span style={{ fontSize: '0.75rem', background: 'rgba(255, 255, 255, 0.05)', color: '#cbd5e1', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
-                      Confidence: {(item.extraction.confidence_score * 100).toFixed(0)}%
+                      Extraction confidence: {(item.extraction.confidence_score * 100).toFixed(0)}%
                     </span>
                   </div>
 
