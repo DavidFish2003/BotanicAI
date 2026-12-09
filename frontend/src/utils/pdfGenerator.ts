@@ -1,458 +1,389 @@
 import type { PlantCardData } from '../types';
+import { cleanMarkup } from './text';
+
+/*
+  PDF dossier for one plant part, in the site's "herbarium board" style:
+  Times for plant names and titles, Helvetica for body text (the built-in
+  PDF equivalents of Literata and Atkinson Hyperlegible), same palette.
+*/
+
+type RGB = [number, number, number];
+
+const C = {
+  ink: [24, 41, 31] as RGB,
+  muted: [86, 101, 91] as RGB,
+  faint: [125, 138, 128] as RGB,
+  rule: [199, 209, 200] as RGB,
+  ruleSoft: [221, 228, 221] as RGB,
+  board: [238, 242, 236] as RGB,
+  specimen: [47, 107, 71] as RGB,
+  specimenWash: [225, 237, 228] as RGB,
+  stamp: [51, 70, 168] as RGB,
+  ochre: [168, 112, 26] as RGB,
+  ochreWash: [246, 236, 217] as RGB,
+};
+
+// The built-in PDF fonts only cover Windows-1252. Spell out characters
+// they can't draw (Greek letters are common in abstracts) instead of
+// printing garbage.
+const REPLACEMENTS: Record<string, string> = {
+  α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta', ε: 'epsilon', ζ: 'zeta', η: 'eta', θ: 'theta',
+  ι: 'iota', κ: 'kappa', λ: 'lambda', μ: 'µ', ν: 'nu', ξ: 'xi', π: 'pi', ρ: 'rho', σ: 'sigma',
+  ς: 'sigma', τ: 'tau', υ: 'upsilon', φ: 'phi', χ: 'chi', ψ: 'psi', ω: 'omega',
+  Α: 'Alpha', Β: 'Beta', Γ: 'Gamma', Δ: 'Delta', Θ: 'Theta', Κ: 'Kappa', Λ: 'Lambda',
+  Π: 'Pi', Σ: 'Sigma', Φ: 'Phi', Ψ: 'Psi', Ω: 'Omega',
+  '≤': '<=', '≥': '>=', '≈': '~', '≠': '!=', '→': '->', '←': '<-', '↑': 'up', '↓': 'down',
+  '−': '-', '‐': '-', '‑': '-', '′': "'", '″': '"', '∼': '~', '·': '·',
+  '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9',
+  '⁰': '0', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁺': '+', '⁻': '-',
+  ' ': ' ', ' ': ' ', ' ': ' ', '​': '',
+};
+// Characters above U+00FF that Windows-1252 does include
+const CP1252_EXTRA = new Set('€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ');
+
+export function toPdfText(input: string | null | undefined): string {
+  if (!input) return '';
+  let out = '';
+  for (const ch of input.normalize('NFC')) {
+    if (ch in REPLACEMENTS) out += REPLACEMENTS[ch];
+    else if (ch.charCodeAt(0) <= 0xff || CP1252_EXTRA.has(ch)) out += ch;
+    else {
+      // Try dropping accents (e.g. ő -> o); otherwise leave it out
+      const base = ch.normalize('NFD').replace(/[̀-ͯ]/g, '');
+      if (base && base.charCodeAt(0) <= 0xff) out += base;
+    }
+  }
+  return out;
+}
+
+async function loadJsPDF(): Promise<any> {
+  const existing = (window as any).jspdf?.jsPDF;
+  if (existing) return existing;
+  await new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Failed to load PDF generation engine.'));
+    document.head.appendChild(script);
+  });
+  const loaded = (window as any).jspdf?.jsPDF;
+  if (!loaded) throw new Error('PDF generator is unavailable.');
+  return loaded;
+}
 
 export const generatePlantReportPDF = async (card: PlantCardData): Promise<void> => {
-  // Check for jsPDF in window (loaded via CDN)
-  let jsPDFClass = (window as any).jspdf?.jsPDF || (window as any).jsPDF;
+  const JsPDF = await loadJsPDF();
+  const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
-  if (!jsPDFClass) {
-    // Dynamic import fallback or wait for script load
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
-      script.onload = () => {
-        jsPDFClass = (window as any).jspdf?.jsPDF || (window as any).jsPDF;
-        resolve();
-      };
-      script.onerror = () => reject(new Error('Failed to load PDF generation engine.'));
-      document.head.appendChild(script);
-    });
-  }
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const M = 18; // margin
+  const W = pageW - M * 2;
+  const BOTTOM = pageH - 22;
+  let y = M;
 
-  if (!jsPDFClass) {
-    throw new Error('PDF generator is unavailable.');
-  }
+  const generated = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const plant = toPdfText(card.plant_name);
+  const part = toPdfText(card.plant_part);
 
-  const doc = new jsPDFClass({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
-  });
+  // ------------------------------------------------------------- helpers
+  const font = (family: 'times' | 'helvetica', style: 'normal' | 'bold' | 'italic' | 'bolditalic', size: number, color: RGB) => {
+    doc.setFont(family, style);
+    doc.setFontSize(size);
+    doc.setTextColor(...color);
+  };
+  const lineH = (size: number, leading = 1.35) => size * 0.3528 * leading;
 
-  const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
-  const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
-  const margin = 14;
-  const contentWidth = pageWidth - margin * 2; // 182mm
+  const ensure = (space: number) => {
+    if (y + space > BOTTOM) {
+      doc.addPage();
+      y = M;
+    }
+  };
 
-  let y = margin;
-
-  // Helper to draw faint background watermark and page decorations into the BACKGROUND layer
-  const drawBackgroundWatermark = () => {
-    try {
-      doc.saveGraphicsState?.();
-      
-      // Use low opacity GState if available
-      if ((doc as any).GState) {
-        const faintGState = new (doc as any).GState({ opacity: 0.045 });
-        doc.setGState(faintGState);
+  /** Wrapped paragraph that breaks across pages line by line. */
+  const paragraph = (text: string, x: number, width: number, size: number, leading = 1.35, before?: () => void) => {
+    const lines: string[] = doc.splitTextToSize(toPdfText(text), width);
+    const lh = lineH(size, leading);
+    for (const line of lines) {
+      if (y + lh > BOTTOM) {
+        doc.addPage();
+        y = M;
+        before?.();
       }
-
-      // Draw faint BotanicAI background watermark
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(68);
-      doc.setTextColor(16, 185, 129); // Faint emerald tint
-      
-      const centerX = pageWidth / 2;
-      const centerY = pageHeight / 2;
-
-      doc.text('BotanicAI', centerX, centerY - 10, {
-        align: 'center',
-        angle: 35,
-      });
-
-      doc.setFontSize(16);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(5, 150, 105);
-      doc.text('The Search Engine For Plant Biochemistry', centerX, centerY + 12, {
-        align: 'center',
-        angle: 35,
-      });
-
-      // Restore graphics state to 100% opacity for foreground content
-      doc.restoreGraphicsState?.();
-      if ((doc as any).GState) {
-        const fullGState = new (doc as any).GState({ opacity: 1.0 });
-        doc.setGState(fullGState);
-      }
-    } catch {
-      // Fallback if GState not supported
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(68);
-      doc.setTextColor(240, 247, 243);
-      const centerX = pageWidth / 2;
-      const centerY = pageHeight / 2;
-      doc.text('BotanicAI', centerX, centerY, { align: 'center', angle: 35 });
+      doc.text(line, x, y);
+      y += lh;
     }
   };
 
-  // Helper to add footer to pages at the end
-  const applyFooters = () => {
-    const totalPages = doc.internal.getNumberOfPages();
-    for (let p = 1; p <= totalPages; p++) {
-      doc.setPage(p);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(140, 150, 160);
-      
-      // Footer divider line
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.3);
-      doc.line(margin, pageHeight - 12, pageWidth - margin, pageHeight - 12);
-
-      doc.text(
-        `BotanicAI Plant Biochemistry Dossier • Generated ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}`,
-        margin,
-        pageHeight - 6
-      );
-      doc.text(`Page ${p} of ${totalPages}`, pageWidth - margin, pageHeight - 6, { align: 'right' });
-    }
+  const rule = (color: RGB = C.rule, weight = 0.25) => {
+    doc.setDrawColor(...color);
+    doc.setLineWidth(weight);
+    doc.line(M, y, M + W, y);
   };
 
-  const addNewPage = () => {
-    doc.addPage();
-    y = margin;
-    drawBackgroundWatermark();
-  };
-
-  const checkPageBreak = (spaceNeeded: number) => {
-    if (y + spaceNeeded > pageHeight - 18) {
-      addNewPage();
-      return true;
-    }
-    return false;
-  };
-
-  // --- INITIALIZE PAGE 1 BACKGROUND ---
-  drawBackgroundWatermark();
-
-  // --- HEADER BANNER ---
-  // Background Header Box with Deep Emerald Accent
-  doc.setFillColor(10, 26, 17);
-  doc.roundedRect(margin, y, contentWidth, 26, 3, 3, 'F');
-
-  // Title Logo
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
-  doc.setTextColor(52, 211, 153);
-  doc.text('BotanicAI', margin + 6, y + 10);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(248, 250, 252);
-  doc.text(': The Search Engine For Plant Biochemistry', margin + 37, y + 10);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(148, 163, 184);
-  doc.text('Pharmacological Dossier & Literature Synthesis (automated text mining)', margin + 6, y + 18);
-
-  y += 32;
-
-  // --- PLANT OVERVIEW CARD ---
-  doc.setFillColor(248, 250, 252);
-  doc.setDrawColor(209, 250, 229);
-  doc.roundedRect(margin, y, contentWidth, 42, 3, 3, 'FD');
-
-  // Green accent bar on left edge of summary card
-  doc.setFillColor(16, 185, 129);
-  doc.roundedRect(margin, y, 3, 42, 1, 1, 'F');
-
-  // Botanical Species Name
-  doc.setFont('helvetica', 'bolditalic');
-  doc.setFontSize(16);
-  doc.setTextColor(15, 23, 42);
-  doc.text(card.plant_name, margin + 7, y + 9);
-
-  // Morphology / Plant Part Badge
-  doc.setFillColor(16, 185, 129);
-  doc.roundedRect(margin + 7, y + 13, 38, 6.5, 2, 2, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(255, 255, 255);
-  doc.text(card.plant_part.toUpperCase(), margin + 26, y + 17.5, { align: 'center' });
-
-  // Confidence Indicator & Paper Count
-  const confidencePercent = Math.round(card.confidence_score * 100);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.setTextColor(5, 150, 105);
-  doc.text(`Extraction Confidence: ${confidencePercent}%`, margin + 49, y + 17.5);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(71, 85, 105);
-  doc.text(`Mined Publications: ${card.paper_count} papers`, margin + 115, y + 17.5);
-
-  // Extract Types
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(51, 65, 85);
-  doc.text('Extract Types:', margin + 7, y + 26);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(71, 85, 105);
-  const extractText = card.extract_types && card.extract_types.length > 0
-    ? card.extract_types.join(', ')
-    : 'Standard phytochemical extractions';
-  doc.text(extractText, margin + 31, y + 26);
-
-  // Reported Bioactivities
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(51, 65, 85);
-  doc.text('Bioactivities:', margin + 7, y + 34);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(16, 115, 80);
-  const bioText = card.bioactivities.join(' • ');
-  const splitBio = doc.splitTextToSize(bioText, contentWidth - 38);
-  doc.text(splitBio, margin + 31, y + 34);
-
-  y += 48;
-
-  // --- ACTIVE PHYTOCHEMICALS SECTION ---
-  checkPageBreak(25);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(15, 23, 42);
-  doc.text('Active Phytochemicals', margin, y);
-  y += 4;
-
-  doc.setDrawColor(52, 211, 153);
-  doc.setLineWidth(0.5);
-  doc.line(margin, y, margin + contentWidth, y);
-  y += 6;
-
-  if (card.bioactive_compounds && card.bioactive_compounds.length > 0) {
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.8);
-    doc.setTextColor(30, 41, 59);
-
-    const compoundsText = card.bioactive_compounds.join(', ');
-    const splitCompounds = doc.splitTextToSize(compoundsText, contentWidth);
-
-    // Draw light box container around active compounds
-    const boxHeight = splitCompounds.length * 4.8 + 6;
-    doc.setFillColor(245, 247, 250);
-    doc.roundedRect(margin, y, contentWidth, boxHeight, 2, 2, 'F');
-
-    doc.text(splitCompounds, margin + 4, y + 5);
-    y += boxHeight + 6;
-  } else {
-    doc.setFont('helvetica', 'italic');
-    doc.setFontSize(8.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text('No specific individual phytochemical isolate listed in extracted records.', margin, y);
-    y += 10;
-  }
-
-  // --- PHYTOCHEMICAL MOLECULAR PROFILES TABLE ---
-  if (card.compound_details && card.compound_details.length > 0) {
-    checkPageBreak(30);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`Phytochemical Molecular Profiles (${card.compound_details.length})`, margin, y);
+  const sectionTitle = (title: string) => {
+    ensure(16);
     y += 4;
-
-    doc.setDrawColor(52, 211, 153);
-    doc.setLineWidth(0.5);
-    doc.line(margin, y, margin + contentWidth, y);
+    font('times', 'bold', 13, C.ink);
+    doc.text(title, M, y);
+    y += 2.5;
+    rule(C.ink, 0.35);
     y += 6;
+  };
 
-    // Table Header
-    doc.setFillColor(235, 245, 240);
-    doc.roundedRect(margin, y, contentWidth, 7, 1, 1, 'F');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.2);
-    doc.setTextColor(15, 23, 42);
-    doc.text('Compound Name', margin + 4, y + 4.8);
-    doc.text('PubChem CID', margin + 62, y + 4.8);
-    doc.text('Formula', margin + 98, y + 4.8);
-    doc.text('Molecular Weight', margin + 138, y + 4.8);
-    y += 8.5;
+  // --------------------------------------------------------------- header
+  font('times', 'bold', 13, C.specimen);
+  doc.text('BotanicAI', M, y);
+  font('helvetica', 'normal', 8.5, C.muted);
+  doc.text(`Literature dossier, ${generated}`, M + W, y, { align: 'right' });
+  y += 3.5;
+  rule();
+  y += 14;
 
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.2);
-    doc.setTextColor(51, 65, 85);
-
-    for (const comp of card.compound_details) {
-      checkPageBreak(8);
-
-      doc.setFont('helvetica', 'bold');
-      doc.text(comp.name, margin + 4, y + 4);
-
-      doc.setFont('helvetica', 'normal');
-      doc.text(comp.cid ? `CID ${comp.cid}` : '—', margin + 62, y + 4);
-      doc.text(comp.molecular_formula || '—', margin + 98, y + 4);
-      doc.text(comp.molecular_weight ? `${comp.molecular_weight} g/mol` : '—', margin + 138, y + 4);
-
-      doc.setDrawColor(240, 240, 240);
-      doc.line(margin, y + 5.5, margin + contentWidth, y + 5.5);
-      y += 7;
-    }
-    y += 4;
-  }
-
-  // --- SUPPORTING SCIENTIFIC PUBLICATIONS SECTION ---
-  checkPageBreak(30);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(15, 23, 42);
-  doc.text(`Supporting Scientific Publications (${card.papers.length})`, margin, y);
-  y += 4;
-
-  doc.setDrawColor(52, 211, 153);
-  doc.setLineWidth(0.5);
-  doc.line(margin, y, margin + contentWidth, y);
+  // ----------------------------------------------------------- title block
+  font('times', 'bold', 28, C.specimen);
+  doc.text(part, M, y);
+  y += 8;
+  font('times', 'italic', 15, C.muted);
+  doc.text(plant, M, y);
   y += 7;
 
-  for (let i = 0; i < card.papers.length; i++) {
-    const item = card.papers[i];
-    const paper = item.paper;
+  const preprints = card.papers.filter((p) => !p.paper.is_peer_reviewed).length;
+  const peer = card.papers.length - preprints;
+  const pct = Math.round(card.confidence_score * 100);
+  const level = pct >= 80 ? 'complete' : pct >= 60 ? 'partial' : 'sparse';
+  font('helvetica', 'normal', 9.5, C.muted);
+  const summary =
+    `${card.paper_count} ${card.paper_count === 1 ? 'publication' : 'publications'}` +
+    (preprints > 0 ? ` (${peer} peer-reviewed, ${preprints} ${preprints === 1 ? 'preprint' : 'preprints'})` : '') +
+    `. Extraction ${level} (${pct}%).`;
+  doc.text(summary, M, y);
+  y += 9;
 
-    // Height check for start of paper entry
-    checkPageBreak(28);
+  // -------------------------------------------- herbarium label (key fields)
+  const fields: [string, string][] = [
+    ['Activities', card.bioactivities.join(', ') || 'None reported'],
+    ['Compounds', card.bioactive_compounds.join(', ') || 'None named'],
+  ];
+  if (card.extract_types.length) fields.push(['Extracts', card.extract_types.join(', ')]);
+  if (card.primary_mechanisms.length) fields.push(['Mechanisms', card.primary_mechanisms.join('; ')]);
 
-    // Publication Number & Full Title
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(15, 23, 42);
-    const titleText = `${i + 1}. ${paper.title || 'Untitled Publication'}`;
-    const titleLines = doc.splitTextToSize(titleText, contentWidth);
-    
-    doc.text(titleLines, margin, y);
-    y += titleLines.length * 4.3 + 1;
+  const labelX = M + 5;
+  const valueX = M + 34;
+  const valueW = W - 39;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  const rows = fields.map(([k, v]) => ({ k, lines: doc.splitTextToSize(toPdfText(v), valueW) as string[] }));
+  const rowH = (n: number) => n * lineH(9.5) + 3.2;
+  const boxH = rows.reduce((h, r) => h + rowH(r.lines.length), 0) + 4;
+  ensure(boxH + 4);
 
-    // Metadata line (Journal, Year, Source, DOI)
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(5, 150, 105);
-
-    let xCursor = margin;
-
-    // Journal
-    if (paper.journal) {
-      doc.setFont('helvetica', 'bolditalic');
-      doc.text(paper.journal, xCursor, y);
-      xCursor += doc.getTextWidth(paper.journal) + 3;
-      doc.setFont('helvetica', 'normal');
-      doc.text('•', xCursor, y);
-      xCursor += 4;
+  doc.setFillColor(...C.board);
+  doc.setDrawColor(...C.rule);
+  doc.setLineWidth(0.3);
+  doc.rect(M, y, W, boxH, 'FD');
+  let ry = y + 6;
+  rows.forEach((r, i) => {
+    font('helvetica', 'normal', 9, C.muted);
+    doc.text(r.k, labelX, ry);
+    font(r.k === 'Compounds' ? 'times' : 'helvetica', 'normal', 9.5, C.ink);
+    doc.text(r.lines, valueX, ry);
+    ry += rowH(r.lines.length);
+    if (i < rows.length - 1) {
+      doc.setDrawColor(...C.ruleSoft);
+      doc.line(labelX, ry - 4.3, M + W - 5, ry - 4.3);
     }
+  });
+  y += boxH + 6;
 
-    // Year
-    if (paper.year) {
-      doc.text(`Year: ${paper.year}`, xCursor, y);
-      xCursor += doc.getTextWidth(`Year: ${paper.year}`) + 3;
-      doc.text('•', xCursor, y);
-      xCursor += 4;
+  // ------------------------------------------- activities with paper counts
+  const activityCounts = card.bioactivities
+    .map((a) => ({ a, n: card.papers.filter((p) => p.extraction.bioactivity.includes(a)).length }))
+    .filter((x) => x.n > 0)
+    .sort((x, z) => z.n - x.n || x.a.localeCompare(z.a));
+
+  if (activityCounts.length > 0) {
+    sectionTitle('Activities by number of papers');
+    const total = Math.max(card.papers.length, 1);
+    const barX = M + 62;
+    const barW = W - 62 - 30;
+    for (const { a, n } of activityCounts) {
+      ensure(7);
+      font('helvetica', 'normal', 9.5, C.ink);
+      doc.text(toPdfText(a), M, y);
+      doc.setFillColor(...C.specimenWash);
+      doc.rect(barX, y - 2.8, barW, 3.4, 'F');
+      doc.setFillColor(...C.specimen);
+      doc.rect(barX, y - 2.8, (barW * n) / total, 3.4, 'F');
+      font('helvetica', 'normal', 9, C.muted);
+      doc.text(`${n} of ${card.papers.length}`, M + W, y, { align: 'right' });
+      y += 6.2;
     }
-
-    // Source
-    if (paper.source) {
-      doc.text(`Source: ${paper.source}`, xCursor, y);
-      xCursor += doc.getTextWidth(`Source: ${paper.source}`) + 3;
-    }
-
-    y += 4.5;
-
-    // DOI Active Clickable Link
-    if (paper.doi || paper.url) {
-      const cleanDoi = paper.doi ? paper.doi.replace(/^https?:\/\/doi\.org\//i, '') : null;
-      const targetUrl = paper.url || (cleanDoi ? `https://doi.org/${cleanDoi}` : null);
-
-      if (targetUrl) {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8);
-        doc.setTextColor(6, 182, 212); // Cyan link color
-
-        const linkLabel = cleanDoi ? `https://doi.org/${cleanDoi}` : targetUrl;
-        const displayLink = linkLabel.length > 70 ? linkLabel.slice(0, 67) + '...' : linkLabel;
-        
-        doc.text(`DOI / Link: ${displayLink}`, margin, y);
-
-        // Add clickable hyperlinked area
-        const linkWidth = doc.getTextWidth(`DOI / Link: ${displayLink}`);
-        try {
-          if ((doc as any).textWithLink) {
-            (doc as any).textWithLink(`DOI / Link: ${displayLink}`, margin, y, { url: targetUrl });
-          } else if ((doc as any).link) {
-            (doc as any).link(margin, y - 3, linkWidth, 4, { url: targetUrl });
-          }
-        } catch {
-          // Fallback if link function unavailable
-        }
-
-        y += 4.5;
-      }
-    }
-
-    // Authors List
-    if (paper.authors && paper.authors.length > 0) {
-      doc.setFont('helvetica', 'italic');
-      doc.setFontSize(7.8);
-      doc.setTextColor(100, 116, 139);
-      const authorsText = `Authors: ${paper.authors.join(', ')}`;
-      const authorLines = doc.splitTextToSize(authorsText, contentWidth);
-      
-      for (const line of authorLines) {
-        checkPageBreak(5);
-        doc.text(line, margin, y);
-        y += 3.8;
-      }
-      y += 1;
-    }
-
-    // Complete Abstract Rendering with Smart Multi-page Wrapping
-    if (paper.abstract && paper.abstract.trim()) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.8);
-      doc.setTextColor(51, 65, 85);
-
-      const abstractIndent = 3;
-      const abstractWidth = contentWidth - abstractIndent - 2;
-      const fullAbstractLines = doc.splitTextToSize(paper.abstract.trim(), abstractWidth);
-
-      checkPageBreak(12);
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(15, 23, 42);
-      doc.text('Abstract:', margin, y);
-      y += 4;
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.8);
-      doc.setTextColor(51, 65, 85);
-
-      // Render lines chunk by chunk, ensuring seamless page breaks if abstract is lengthy
-      for (let l = 0; l < fullAbstractLines.length; l++) {
-        if (y > pageHeight - 18) {
-          addNewPage();
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.8);
-          doc.setTextColor(51, 65, 85);
-        }
-
-        // Draw left emerald margin indicator line for abstract container
-        doc.setDrawColor(16, 185, 129);
-        doc.setLineWidth(0.4);
-        doc.line(margin + 1, y - 3, margin + 1, y + 1);
-
-        doc.text(fullAbstractLines[l], margin + abstractIndent, y);
-        y += 3.8;
-      }
-      y += 3;
-    }
-
-    y += 3;
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.3);
-    doc.line(margin, y, margin + contentWidth, y);
-    y += 5;
+    y += 2;
   }
 
-  // --- APPLY FOOTERS & PAGE NUMBERS TO ALL PAGES ---
-  applyFooters();
+  // ---------------------------------------------------- PubChem molecules
+  const molecules = card.compound_details ?? [];
+  if (molecules.length > 0) {
+    sectionTitle('Molecules from PubChem');
+    const cols = [M, M + 62, M + 110, M + 146];
+    font('helvetica', 'normal', 8.5, C.muted);
+    ['Compound', 'Formula', 'Weight (g/mol)', 'PubChem'].forEach((h, i) => doc.text(h, cols[i], y));
+    y += 2;
+    rule(C.rule);
+    y += 5;
+    for (const m of molecules) {
+      ensure(7);
+      font('times', 'bold', 10, C.ink);
+      doc.text(toPdfText(m.name), cols[0], y);
+      font('helvetica', 'normal', 9.5, C.ink);
+      doc.text(m.molecular_formula || '-', cols[1], y);
+      doc.text(m.molecular_weight ? String(m.molecular_weight) : '-', cols[2], y);
+      if (m.cid && m.pubchem_url) {
+        doc.setTextColor(...C.stamp);
+        doc.textWithLink(`CID ${m.cid}`, cols[3], y, { url: m.pubchem_url });
+      } else {
+        doc.text('-', cols[3], y);
+      }
+      y += 2.4;
+      rule(C.ruleSoft, 0.2);
+      y += 4.6;
+    }
+    y += 2;
+  }
 
-  // Save PDF
-  const safeSpecies = card.plant_name.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const safePart = card.plant_part.replace(/[^a-zA-Z0-9_-]/g, '_');
-  doc.save(`${safeSpecies}_${safePart}_BotanicAI_Report.pdf`);
+  // ---------------------------------------------------------------- papers
+  sectionTitle(`Papers (${card.papers.length})`);
+
+  const papers = [...card.papers].sort((a, b) => (b.paper.year || 0) - (a.paper.year || 0));
+  papers.forEach((item, i) => {
+    const { paper, extraction } = item;
+    ensure(30);
+
+    // Status line: Peer-reviewed / Preprint, year, source
+    const status = paper.is_peer_reviewed ? 'Peer-reviewed' : 'Preprint';
+    font('helvetica', 'bold', 7.5, paper.is_peer_reviewed ? C.muted : C.ochre);
+    const sw = doc.getTextWidth(status) + 4;
+    if (paper.is_peer_reviewed) {
+      doc.setDrawColor(...C.rule);
+      doc.setLineWidth(0.25);
+      doc.roundedRect(M, y - 3, sw, 4.2, 2, 2, 'S');
+    } else {
+      doc.setFillColor(...C.ochreWash);
+      doc.setDrawColor(...C.ochre);
+      doc.setLineWidth(0.25);
+      doc.roundedRect(M, y - 3, sw, 4.2, 2, 2, 'FD');
+    }
+    doc.text(status, M + 2, y);
+    font('helvetica', 'normal', 8.5, C.muted);
+    const meta = [paper.year ? String(paper.year) : null, `via ${paper.source}`].filter(Boolean).join(', ');
+    doc.text(toPdfText(meta), M + sw + 3, y);
+    font('helvetica', 'normal', 8.5, C.faint);
+    doc.text(String(i + 1), M + W, y, { align: 'right' });
+    y += 6;
+
+    // Title
+    font('times', 'bold', 11.5, C.ink);
+    paragraph(cleanMarkup(paper.title) || 'Untitled', M, W, 11.5, 1.25);
+    y += 0.8;
+
+    // Authors and journal
+    const byline = [
+      paper.authors && paper.authors.length ? `${paper.authors.join(', ')}.` : '',
+      paper.journal ? cleanMarkup(paper.journal) : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (byline) {
+      font('helvetica', 'normal', 8.5, C.muted);
+      paragraph(byline, M, W, 8.5);
+    }
+
+    // Link
+    const cleanDoi = paper.doi ? paper.doi.replace(/^https?:\/\/doi\.org\//i, '') : null;
+    const target = cleanDoi ? `https://doi.org/${cleanDoi}` : paper.url;
+    if (target) {
+      ensure(5);
+      font('helvetica', 'normal', 8.5, C.stamp);
+      const label = target.length > 95 ? `${target.slice(0, 92)}...` : target;
+      doc.textWithLink(toPdfText(label), M, y, { url: target });
+      y += lineH(8.5) + 0.5;
+    }
+
+    // What was extracted from this paper
+    const extracted = [
+      extraction.plant_part,
+      extraction.bioactivity.length ? extraction.bioactivity.join(', ') : null,
+      extraction.extract_type,
+    ]
+      .filter(Boolean)
+      .join('; ');
+    if (extracted) {
+      ensure(6);
+      font('helvetica', 'bold', 8.5, C.specimen);
+      doc.text('Extracted:', M, y);
+      const offset = doc.getTextWidth('Extracted: ');
+      font('helvetica', 'normal', 8.5, C.specimen);
+      const ex = doc.splitTextToSize(toPdfText(extracted), W - offset) as string[];
+      doc.text(ex[0], M + offset, y);
+      y += lineH(8.5);
+      if (ex.length > 1) paragraph(ex.slice(1).join(' '), M + offset, W - offset, 8.5);
+    }
+
+    // Abstract, with a left rule like the site's quoted text
+    if (paper.abstract && paper.abstract.trim()) {
+      y += 1.5;
+      const startY = y - 3;
+      let segmentStart = startY;
+      const drawRule = (from: number, to: number) => {
+        doc.setDrawColor(...C.specimenWash);
+        doc.setLineWidth(0.8);
+        doc.line(M + 0.4, from, M + 0.4, to);
+      };
+      font('helvetica', 'normal', 8.3, C.ink);
+      const lines: string[] = doc.splitTextToSize(toPdfText(cleanMarkup(paper.abstract)), W - 5);
+      const lh = lineH(8.3, 1.45);
+      for (const line of lines) {
+        if (y + lh > BOTTOM) {
+          drawRule(segmentStart, y - lh + 1.5);
+          doc.addPage();
+          y = M;
+          segmentStart = y - 3;
+          font('helvetica', 'normal', 8.3, C.ink);
+        }
+        doc.text(line, M + 4, y);
+        y += lh;
+      }
+      drawRule(segmentStart, y - lh + 1.5);
+    }
+
+    y += 4;
+    if (i < papers.length - 1) {
+      ensure(8);
+      rule(C.ruleSoft, 0.25);
+      y += 7;
+    }
+  });
+
+  // ------------------------------------------------------- footer, all pages
+  const pages = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= pages; p++) {
+    doc.setPage(p);
+    doc.setDrawColor(...C.rule);
+    doc.setLineWidth(0.25);
+    doc.line(M, pageH - 15, M + W, pageH - 15);
+    font('helvetica', 'normal', 7.5, C.muted);
+    doc.text(`BotanicAI dossier: ${plant}, ${part}`, M, pageH - 10.5);
+    doc.text(`Page ${p} of ${pages}`, M + W, pageH - 10.5, { align: 'right' });
+    font('helvetica', 'normal', 7, C.faint);
+    doc.text(
+      'Automated extraction from titles and abstracts. Check findings in the original papers. Not medical advice.',
+      M,
+      pageH - 7
+    );
+  }
+
+  const safe = (s: string) => s.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_|_$/g, '');
+  doc.save(`${safe(card.plant_name)}_${safe(card.plant_part)}_BotanicAI.pdf`);
 };
