@@ -18,6 +18,7 @@ from services.semantic_scholar import search_semantic_scholar
 from services.crossref import search_crossref
 from services.biorxiv import search_biorxiv
 from services.pubchem import fetch_compound_detail
+from services.taxonomy import lookup_taxon
 from services.llm_extractor import extract_phyto_data
 from services.cache import search_cache
 from api.filters import STANDARD_PLANT_PARTS, STANDARD_BIOACTIVITIES, UNSPECIFIED_PART
@@ -167,6 +168,9 @@ async def search_botanical_pharmacology(req: SearchRequest):
     cache_key = f"{query_clean.lower()}"
     cached_data = search_cache.get(cache_key)
 
+    # Plant names come from GBIF, alongside the literature search
+    taxon_task = asyncio.create_task(lookup_taxon(query_clean))
+
     if cached_data is not None:
         # The cache holds plain JSON-compatible dicts, so it works the same with Redis
         cards: List[PlantCard] = [PlantCard.model_validate(c) for c in cached_data.get("cards", [])]
@@ -185,7 +189,8 @@ async def search_botanical_pharmacology(req: SearchRequest):
             ),
             execution_time_ms=elapsed,
             cached=True,
-            extraction_engine="gpt-4o-mini" if os.getenv("OPENAI_API_KEY") else "nlp-heuristic"
+            extraction_engine="gpt-4o-mini" if os.getenv("OPENAI_API_KEY") else "nlp-heuristic",
+            taxon=await _taxon_or_none(taxon_task),
         )
 
     # Concurrently query 6 scientific databases
@@ -226,7 +231,8 @@ async def search_botanical_pharmacology(req: SearchRequest):
             ),
             execution_time_ms=elapsed,
             cached=False,
-            extraction_engine="gpt-4o-mini" if os.getenv("OPENAI_API_KEY") else "nlp-heuristic"
+            extraction_engine="gpt-4o-mini" if os.getenv("OPENAI_API_KEY") else "nlp-heuristic",
+            taxon=await _taxon_or_none(taxon_task),
         )
 
     # Run extraction
@@ -263,8 +269,18 @@ async def search_botanical_pharmacology(req: SearchRequest):
         ),
         execution_time_ms=elapsed,
         cached=False,
-        extraction_engine="gpt-4o-mini" if os.getenv("OPENAI_API_KEY") else "nlp-heuristic"
+        extraction_engine="gpt-4o-mini" if os.getenv("OPENAI_API_KEY") else "nlp-heuristic",
+        taxon=await _taxon_or_none(taxon_task),
     )
+
+
+async def _taxon_or_none(task: "asyncio.Task"):
+    """Names are a bonus: never let a GBIF problem fail the search."""
+    try:
+        return await task
+    except Exception as e:
+        logger.warning(f"Plant name lookup failed: {e}")
+        return None
 
 
 def filter_cards(cards: List[PlantCard], req: SearchRequest) -> List[PlantCard]:

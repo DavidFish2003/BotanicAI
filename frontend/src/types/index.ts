@@ -65,6 +65,25 @@ export interface SearchRequest {
   limit?: number;
 }
 
+export interface VernacularName {
+  name: string;
+  /** ISO 639-3 code, e.g. "eng", "yor" */
+  language: string | null;
+}
+
+export interface TaxonInfo {
+  matched_name: string;
+  accepted_name: string;
+  authorship: string | null;
+  family: string | null;
+  rank: string | null;
+  is_synonym: boolean;
+  common_name: string | null;
+  vernacular_names: VernacularName[];
+  gbif_key: number | null;
+  gbif_url: string | null;
+}
+
 export interface SearchResponse {
   query: string;
   total_papers_found: number;
@@ -74,6 +93,7 @@ export interface SearchResponse {
   execution_time_ms: number;
   cached: boolean;
   extraction_engine: string;
+  taxon?: TaxonInfo | null;
 }
 
 export interface HealthResponse {

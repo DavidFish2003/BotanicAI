@@ -12,9 +12,9 @@ export const OnboardingTour: React.FC = () => {
       {
         element: '#tour-search-input',
         popover: {
-          title: 'Search by scientific name',
+          title: 'Search by plant name',
           description:
-            'Type a plant’s scientific name, such as Curcuma longa. A genus on its own also works, with broader results.',
+            'Type a scientific name such as Curcuma longa, or a common or local name such as turmeric, and pick the plant from the suggestions. A genus on its own also works, with broader results.',
           side: 'bottom',
           align: 'start',
         },

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cleanMarkup } from '../utils/text';
-import type { PlantCardData } from '../types';
+import type { TaxonInfo, PlantCardData } from '../types';
 import { SourceBadge } from './SourceBadge';
 import { ExtractionMeter } from './ExtractionMeter';
 import { generatePlantReportPDF } from '../utils/pdfGenerator';
@@ -10,12 +10,15 @@ import { paperErrorReportUrl } from '../utils/feedback';
 interface DetailModalProps {
   card: PlantCardData | null;
   onClose: () => void;
+  /** Names from GBIF, shown in the header and the PDF */
+  taxon?: TaxonInfo | null;
+  namesRegion?: string;
 }
 
 type SortOrder = 'latest' | 'earliest';
 
 /** Side sheet listing the papers behind one plant part. */
-export const DetailModal: React.FC<DetailModalProps> = ({ card, onClose }) => {
+export const DetailModal: React.FC<DetailModalProps> = ({ card, onClose, taxon = null, namesRegion }) => {
   const [sortOrder, setSortOrder] = useState<SortOrder>('latest');
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
@@ -82,7 +85,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({ card, onClose }) => {
     setPdfError(null);
     setIsGeneratingPDF(true);
     try {
-      await generatePlantReportPDF(card);
+      await generatePlantReportPDF(card, taxon, namesRegion);
     } catch {
       setPdfError('The PDF could not be created because the PDF library did not load. Check your connection and try again.');
     } finally {
@@ -103,7 +106,10 @@ export const DetailModal: React.FC<DetailModalProps> = ({ card, onClose }) => {
         <header className="drawer-head">
           <div>
             <h2 id="drawer-title">{card.plant_part}</h2>
-            <div className="binomial">{card.plant_name}</div>
+            <div className="drawer-species">
+              <span className="binomial">{card.plant_name}</span>
+              {taxon?.common_name && <span className="common-name">, {taxon.common_name}</span>}
+            </div>
             <p className="drawer-sub">
               {card.paper_count} {card.paper_count === 1 ? 'publication' : 'publications'}
               {preprintCount > 0 && `: ${peerReviewedCount} peer-reviewed, ${preprintCount} ${preprintCount === 1 ? 'preprint' : 'preprints'}`}

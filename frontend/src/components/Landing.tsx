@@ -92,7 +92,7 @@ const FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: 'What should I search for?',
-    a: 'A plant’s scientific name works best, for example Curcuma longa rather than turmeric. A genus on its own, such as Curcuma, also works but returns broader results.',
+    a: 'Type a scientific name, or a common or local name such as turmeric or ewuro, and pick the plant from the suggestions. The literature is searched by scientific name, which gives the most precise results. A genus on its own, such as Curcuma, also works but returns broader results.',
   },
   {
     q: 'Can I cite BotanicAI?',

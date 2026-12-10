@@ -9,6 +9,8 @@ import { DetailModal } from '../components/DetailModal';
 import { SearchResultsTour } from '../components/SearchResultsTour';
 import { HowItWorks, Audience, MethodSummary, Faq } from '../components/Landing';
 import { SOURCES } from '../constants';
+import { PlantNames } from '../components/PlantNames';
+import { useNamesRegion } from '../utils/names';
 
 export const SearchPage: React.FC = () => {
   const {
@@ -32,6 +34,9 @@ export const SearchPage: React.FC = () => {
     resetFilters,
   } = useSearch();
 
+  const [namesRegion, setNamesRegion] = useNamesRegion();
+  const taxon = searchResponse?.taxon ?? null;
+
   const closeDrawer = useCallback(() => setSelectedCard(null), [setSelectedCard]);
 
   const hasResponse = !!searchResponse && !loading;
@@ -47,7 +52,7 @@ export const SearchPage: React.FC = () => {
             <>
               <h1>See what's been reported in every part of a plant.</h1>
               <p className="hero-lede">
-                Search a plant by its scientific name. BotanicAI reads the most relevant papers from six open
+                Search a plant by its scientific or common name. BotanicAI reads the most relevant papers from six open
                 literature databases and maps the compounds and activities reported for each part, with every
                 finding linked to its source.
               </p>
@@ -95,13 +100,18 @@ export const SearchPage: React.FC = () => {
         {hasCards && (
           <>
             <div className="results-head">
-              <h2 className="binomial">{cards[0].plant_name}</h2>
+              <h2>
+                <span className="binomial">{cards[0].plant_name}</span>
+                {taxon?.authorship && !taxon.is_synonym && <span className="authorship"> {taxon.authorship}</span>}
+              </h2>
               <p className="results-meta">
                 {searchResponse.total_papers_found} papers mapped into {cards.length}{' '}
                 {cards.length === 1 ? 'plant part' : 'plant parts'}
                 {searchResponse.cached ? ', from a recent search' : ''}
               </p>
             </div>
+
+            {taxon && <PlantNames taxon={taxon} region={namesRegion} onRegionChange={setNamesRegion} />}
 
             <EvidenceMap cards={cards} onSelectCard={setSelectedCard} />
 
@@ -122,7 +132,13 @@ export const SearchPage: React.FC = () => {
             {filteredCards.length > 0 ? (
               <div className="sheets">
                 {filteredCards.map((card, i) => (
-                  <PlantCard key={card.id} card={card} onSelect={setSelectedCard} isTourAnchor={i === 0} />
+                  <PlantCard
+                    key={card.id}
+                    card={card}
+                    onSelect={setSelectedCard}
+                    isTourAnchor={i === 0}
+                    commonName={taxon?.common_name}
+                  />
                 ))}
               </div>
             ) : (
@@ -149,7 +165,7 @@ export const SearchPage: React.FC = () => {
         <Faq />
       </main>
 
-      <DetailModal card={selectedCard} onClose={closeDrawer} />
+      <DetailModal card={selectedCard} onClose={closeDrawer} taxon={taxon} namesRegion={namesRegion} />
     </>
   );
 };

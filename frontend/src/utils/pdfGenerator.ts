@@ -1,4 +1,5 @@
-import type { PlantCardData } from '../types';
+import type { PlantCardData, TaxonInfo } from '../types';
+import { ALL_REGIONS, englishNames, findRegion, groupByLanguage, localGroups } from './names';
 import { cleanMarkup } from './text';
 
 /*
@@ -71,7 +72,42 @@ async function loadJsPDF(): Promise<any> {
   return loaded;
 }
 
-export const generatePlantReportPDF = async (card: PlantCardData): Promise<void> => {
+/** True if the built-in PDF fonts can draw the whole name. */
+const printable = (name: string) => toPdfText(name) === name.normalize('NFC');
+
+/** Label-block rows for the plant's names (only names the PDF fonts can draw). */
+function nameRows(taxon: TaxonInfo, regionCode?: string): [string, string][] {
+  const rows: [string, string][] = [];
+  const english = englishNames(taxon).filter(printable).slice(0, 5);
+  if (english.length) rows.push(['Common names', english.join(', ')]);
+  if (taxon.family) rows.push(['Family', taxon.family]);
+  if (taxon.is_synonym) rows.push(['Accepted name', `${taxon.accepted_name} (${taxon.matched_name} is a synonym)`]);
+
+  const fmt = (groups: { label: string; names: string[] }[], perLanguage: number) =>
+    groups
+      .map((g) => ({ label: g.label, names: g.names.filter(printable).slice(0, perLanguage) }))
+      .filter((g) => g.names.length > 0)
+      .map((g) => `${g.label}: ${g.names.join(', ')}`)
+      .join('; ');
+
+  const region = regionCode && regionCode !== ALL_REGIONS ? findRegion(regionCode) : undefined;
+  const local = region ? fmt(localGroups(taxon, region.code), 4) : '';
+  if (region && local) {
+    rows.push(['Local names', `${region.name}. ${local}`]);
+  } else {
+    // No region chosen, or none of its languages recorded: a sample of other languages
+    const others = groupByLanguage(taxon.vernacular_names).filter((g) => g.language && g.language !== 'eng');
+    const sample = fmt(others, 2);
+    if (sample) rows.push(['Other names', sample.split('; ').slice(0, 8).join('; ')]);
+  }
+  return rows;
+}
+
+export const generatePlantReportPDF = async (
+  card: PlantCardData,
+  taxon: TaxonInfo | null = null,
+  namesRegion?: string
+): Promise<void> => {
   const JsPDF = await loadJsPDF();
   const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
@@ -147,7 +183,19 @@ export const generatePlantReportPDF = async (card: PlantCardData): Promise<void>
   y += 8;
   font('times', 'italic', 15, C.muted);
   doc.text(plant, M, y);
-  y += 7;
+  const commonName = taxon?.common_name && printable(taxon.common_name) ? taxon.common_name : null;
+  if (taxon?.authorship && !taxon.is_synonym) {
+    const x = M + doc.getTextWidth(plant) + 1.5;
+    font('times', 'normal', 11, C.faint);
+    doc.text(toPdfText(taxon.authorship), x, y);
+  }
+  y += 6;
+  if (commonName) {
+    font('times', 'normal', 12, C.ink);
+    doc.text(commonName, M, y);
+    y += 6;
+  }
+  y += 1;
 
   const preprints = card.papers.filter((p) => !p.paper.is_peer_reviewed).length;
   const peer = card.papers.length - preprints;
@@ -168,10 +216,11 @@ export const generatePlantReportPDF = async (card: PlantCardData): Promise<void>
   ];
   if (card.extract_types.length) fields.push(['Extracts', card.extract_types.join(', ')]);
   if (card.primary_mechanisms.length) fields.push(['Mechanisms', card.primary_mechanisms.join('; ')]);
+  if (taxon) fields.push(...nameRows(taxon, namesRegion));
 
   const labelX = M + 5;
-  const valueX = M + 34;
-  const valueW = W - 39;
+  const valueX = M + 36;
+  const valueW = W - 41;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   const rows = fields.map(([k, v]) => ({ k, lines: doc.splitTextToSize(toPdfText(v), valueW) as string[] }));
@@ -195,7 +244,18 @@ export const generatePlantReportPDF = async (card: PlantCardData): Promise<void>
       doc.line(labelX, ry - 4.3, M + W - 5, ry - 4.3);
     }
   });
-  y += boxH + 6;
+  y += boxH;
+  if (taxon) {
+    y += 4.5;
+    font('helvetica', 'normal', 7.5, C.faint);
+    doc.text('Names from GBIF, as recorded by its sources. Names in non-Latin scripts are listed on the website.', M, y);
+    if (taxon.gbif_url) {
+      y += 3.6;
+      doc.setTextColor(...C.stamp);
+      doc.textWithLink(taxon.gbif_url, M, y, { url: taxon.gbif_url });
+    }
+  }
+  y += 6;
 
   // ------------------------------------------- activities with paper counts
   const activityCounts = card.bioactivities
