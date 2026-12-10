@@ -140,10 +140,6 @@ button {
   text-decoration: none;
 }
 
-.wordmark svg {
-  color: var(--specimen);
-}
-
 .site-nav {
   display: flex;
   align-items: center;
@@ -300,6 +296,81 @@ button {
   max-width: 720px;
 }
 
+.search-field {
+  position: relative;
+}
+
+/* The field has its own clear button */
+.search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Autocomplete list, hung from the search field like a slip of paper */
+.suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: -1.5px;
+  right: -1.5px;
+  z-index: 30;
+  list-style: none;
+  margin: 0;
+  padding: 0.3rem 0;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  box-shadow: 0 8px 24px rgba(24, 41, 31, 0.12);
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.suggestions[hidden] {
+  display: none;
+}
+
+.suggestion {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.9rem;
+  cursor: pointer;
+}
+
+.suggestion.is-active {
+  background: var(--board);
+  box-shadow: inset 3px 0 0 var(--specimen);
+}
+
+.suggestion-main {
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.suggestion-sci {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.suggestion-meta {
+  flex-shrink: 0;
+  font-size: var(--step--1);
+  color: var(--ink-muted);
+  text-align: right;
+}
+
+@media (max-width: 560px) {
+  .suggestion {
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  .suggestion-meta {
+    text-align: left;
+  }
+}
+
 .search-field:focus-within {
   border-color: var(--stamp);
   box-shadow: 0 0 0 3px var(--stamp-wash);
@@ -312,11 +383,6 @@ button {
   gap: 0.6rem;
   padding-left: 0.6rem;
   min-width: 0;
-}
-
-.search-field label svg {
-  color: var(--specimen);
-  flex-shrink: 0;
 }
 
 .search-input {
@@ -499,6 +565,128 @@ button {
 .results-meta {
   color: var(--ink-muted);
   font-size: var(--step--1);
+}
+
+.results-head .authorship {
+  font-size: var(--step-1);
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.common-name {
+  font-style: normal;
+}
+
+.drawer-species {
+  font-family: var(--serif);
+  color: var(--ink-muted);
+}
+
+.drawer-species .binomial {
+  color: var(--ink);
+}
+
+/* ----------------------------------------------------------- Plant names */
+
+.plant-names {
+  margin-top: 1rem;
+  max-width: 52rem;
+}
+
+.names-fields {
+  grid-template-columns: 8.5rem 1fr;
+}
+
+.names-fields dt label {
+  cursor: pointer;
+}
+
+.names-region {
+  font: inherit;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  padding: 0.2rem 0.5rem;
+}
+
+.names-local {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+  display: grid;
+  gap: 0.25rem;
+  font-family: var(--serif);
+  font-size: 1rem;
+}
+
+.names-lang {
+  font-family: var(--sans);
+  font-size: var(--step--1);
+  color: var(--ink-muted);
+  margin-right: 0.35rem;
+}
+
+.names-note {
+  margin: 0.4rem 0 0;
+  color: var(--ink-muted);
+}
+
+dd > .names-note:first-child,
+.names-fields dd span.names-note {
+  margin: 0;
+}
+
+.names-all {
+  margin-top: 0.6rem;
+  font-size: var(--step--1);
+}
+
+.names-all summary {
+  cursor: pointer;
+  color: var(--stamp);
+  font-weight: 700;
+}
+
+.names-all-list {
+  display: grid;
+  grid-template-columns: 11rem 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 1rem;
+  background: var(--sheet);
+  border: 1px solid var(--rule-soft);
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.names-all-list dt {
+  color: var(--ink-muted);
+}
+
+.names-all-list dd {
+  margin: 0;
+  font-family: var(--serif);
+}
+
+.names-source {
+  margin-top: 0.5rem;
+  font-size: var(--step--1);
+  color: var(--ink-faint);
+}
+
+@media (max-width: 560px) {
+  .names-fields,
+  .names-all-list {
+    grid-template-columns: 1fr;
+  }
+  .names-fields dt {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+  .names-all-list dd {
+    margin-bottom: 0.4rem;
+  }
 }
 
 /* ---------------------------------------------------------- Evidence map */

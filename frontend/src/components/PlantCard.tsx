@@ -8,11 +8,13 @@ interface PlantCardProps {
   onSelect: (card: PlantCardData) => void;
   /** The first sheet carries the guided-tour anchors (ids must be unique). */
   isTourAnchor?: boolean;
+  /** English common name from GBIF, shown after the species */
+  commonName?: string | null;
 }
 
 const COMPOUND_PREVIEW = 6;
 
-export const PlantCard: React.FC<PlantCardProps> = ({ card, onSelect, isTourAnchor = false }) => {
+export const PlantCard: React.FC<PlantCardProps> = ({ card, onSelect, isTourAnchor = false, commonName }) => {
   const [showAllCompounds, setShowAllCompounds] = useState(false);
   const unspecified = card.plant_part === UNSPECIFIED_PART;
 
@@ -30,7 +32,10 @@ export const PlantCard: React.FC<PlantCardProps> = ({ card, onSelect, isTourAnch
           {card.paper_count} {paperWord}
         </span>
       </div>
-      <p className="sheet-species binomial">{card.plant_name}</p>
+      <p className="sheet-species">
+        <span className="binomial">{card.plant_name}</span>
+        {commonName && <span className="common-name">, {commonName}</span>}
+      </p>
 
       <dl className="label-fields">
         <dt>Activities</dt>

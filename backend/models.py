@@ -68,6 +68,24 @@ class FilterOptions(BaseModel):
     bioactivities: List[str]
 
 
+class VernacularName(BaseModel):
+    name: str
+    language: Optional[str] = Field(default=None, description="ISO 639-3 language code, e.g. 'eng', 'yor'")
+
+
+class TaxonInfo(BaseModel):
+    matched_name: str = Field(..., description="Scientific name GBIF matched the query to")
+    accepted_name: str = Field(..., description="Currently accepted scientific name")
+    authorship: Optional[str] = None
+    family: Optional[str] = None
+    rank: Optional[str] = None
+    is_synonym: bool = Field(default=False, description="True if the searched name is a synonym of accepted_name")
+    common_name: Optional[str] = Field(default=None, description="Most widely used English name")
+    vernacular_names: List[VernacularName] = Field(default_factory=list)
+    gbif_key: Optional[int] = None
+    gbif_url: Optional[str] = None
+
+
 class SearchResponse(BaseModel):
     query: str
     total_papers_found: int
@@ -77,6 +95,7 @@ class SearchResponse(BaseModel):
     execution_time_ms: float
     cached: bool = False
     extraction_engine: str = "gpt-4o-mini"
+    taxon: Optional[TaxonInfo] = Field(default=None, description="Names from GBIF, if the plant was found there")
 
 
 class HealthResponse(BaseModel):

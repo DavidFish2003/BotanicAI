@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { Sprout } from 'lucide-react';
 import { SearchPage } from './pages/SearchPage';
 import { MethodPage } from './pages/MethodPage';
 import { OnboardingTour } from './components/OnboardingTour';
@@ -23,7 +22,6 @@ function App() {
     <div className="page">
       <header className="site-header">
         <Link className="wordmark" to="/">
-          <Sprout size={22} aria-hidden="true" />
           BotanicAI
         </Link>
         <nav className="site-nav" aria-label="Site">

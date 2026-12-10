@@ -93,6 +93,16 @@ export const MethodPage: React.FC = () => (
         If a database is slow or unavailable, the search continues without it. Results are kept for 24 hours, so
         repeating a search is instant but won't show papers published in the meantime.
       </p>
+      <p>
+        Plant names come from GBIF, the Global Biodiversity Information Facility: the accepted scientific name,
+        the family, and common and local names in each language its sources record. Local names are shown for the
+        languages of a region you choose, which starts from your device's time zone. As you type, the search box
+        suggests scientific names from GBIF and, for a common or local name such as turmeric or ewuro, the plants
+        it refers to. Those come from Wikidata and GBIF together, with plants whose name matches exactly and
+        well-known plants first, under the scientific name most papers use. Only the scientific name is used to
+        search the literature, and papers often use an older synonym, so a synonym can find more papers than the
+        accepted name.
+      </p>
     </section>
 
     <section id="reading" className="doc-section">
